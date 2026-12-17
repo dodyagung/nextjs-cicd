@@ -7,21 +7,19 @@ ENV NODE_ENV=production \
 RUN apk add --no-cache gcompat
 RUN apk add --no-cache tzdata && \
     ln -s /usr/share/zoneinfo/$TZ /etc/localtime
-RUN npm install --global corepack@latest && \
-    corepack enable pnpm
 WORKDIR /app
 
 # Install dependencies only when needed
 FROM base AS deps
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm i --frozen-lockfile 
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci
 
 # Rebuild the source code only when needed
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN pnpm build && \
-    pnpm prune --prod
+RUN npm run build && \
+    npm prune --omit=dev
 
 # Production image, copy all the files and run next
 FROM base AS runner
